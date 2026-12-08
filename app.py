@@ -479,32 +479,31 @@ def browser_login():
                 sb.type("#identifier-field", EMAIL)
                 sb.sleep(1)
                 shot(sb, "02-email")
-                # 密码框可能要先提交邮箱才会显示：可见就直接填，不可见就先点 Continue 再等它出现
-                if sb.is_element_visible("#password-field"):
-                    log("🔑 填写密码...")
-                    shot(sb, "03-before-password")
+                # 密码框在初始页就已存在：先试正常输入，Selenium 判不可见时改用 JS 原生 setter 填值（绕过可见性检查，兼容 React 受控输入）
+                filled = False
+                try:
                     sb.type("#password-field", PASSWORD)
-                    sb.sleep(1)
+                    filled = True
+                except Exception as exc:
+                    log(f"⚠️ 常规填密码失败({type(exc).__name__})，改用 JS 填值")
+                if not filled:
+                    try:
+                        sb.execute_script(
+                            "var el=document.querySelector('#password-field');"
+                            "if(el){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
+                            "s.call(el,arguments[0]);"
+                            "el.dispatchEvent(new Event('input',{bubbles:true}));"
+                            "el.dispatchEvent(new Event('change',{bubbles:true}));}",
+                            PASSWORD,
+                        )
+                        filled = True
+                    except Exception as exc:
+                        log(f"⚠️ JS 填密码失败: {type(exc).__name__}: {str(exc)[:120]}")
+                if filled:
+                    log("🔑 密码已填")
                     shot(sb, "03-password")
                 else:
                     shot(sb, "03-no-password-field")
-                    try:
-                        sb.click('button:contains("Continue")', timeout=8)
-                    except Exception:
-                        sb.click('button[type="submit"]', timeout=8)
-                    sb.sleep(2)
-                    try:
-                        sb.wait_for_element_visible("#password-field", timeout=15)
-                    except Exception:
-                        pass
-                    shot(sb, "03-after-email-continue")
-                    if sb.is_element_visible("#password-field"):
-                        log("🔑 填写密码...")
-                        sb.type("#password-field", PASSWORD)
-                        sb.sleep(1)
-                        shot(sb, "03-password")
-                    else:
-                        log("⚠️ 提交邮箱后仍未看到密码框")
                 sb.sleep(1)
                 if wait_turnstile_present(sb, timeout=6):
                     if not solve_turnstile(sb):
