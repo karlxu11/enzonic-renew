@@ -479,7 +479,8 @@ def browser_login():
                 sb.type("#identifier-field", EMAIL)
                 sb.sleep(1)
                 shot(sb, "02-email")
-                if sb.is_element_present("#password-field"):
+                # 密码框可能要先提交邮箱才会显示：可见就直接填，不可见就先点 Continue 再等它出现
+                if sb.is_element_visible("#password-field"):
                     log("🔑 填写密码...")
                     shot(sb, "03-before-password")
                     sb.type("#password-field", PASSWORD)
@@ -487,6 +488,23 @@ def browser_login():
                     shot(sb, "03-password")
                 else:
                     shot(sb, "03-no-password-field")
+                    try:
+                        sb.click('button:contains("Continue")', timeout=8)
+                    except Exception:
+                        sb.click('button[type="submit"]', timeout=8)
+                    sb.sleep(2)
+                    try:
+                        sb.wait_for_element_visible("#password-field", timeout=15)
+                    except Exception:
+                        pass
+                    shot(sb, "03-after-email-continue")
+                    if sb.is_element_visible("#password-field"):
+                        log("🔑 填写密码...")
+                        sb.type("#password-field", PASSWORD)
+                        sb.sleep(1)
+                        shot(sb, "03-password")
+                    else:
+                        log("⚠️ 提交邮箱后仍未看到密码框")
                 sb.sleep(1)
                 if wait_turnstile_present(sb, timeout=6):
                     if not solve_turnstile(sb):
